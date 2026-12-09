@@ -1,0 +1,213 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 10
+
+[[patches]]
+[patches.pattern]
+target = "engine/sound_manager.lua"
+pattern = "LOAD_CHANNEL:push('finished')"
+position = "before"
+match_indent = true
+payload = '''
+require "love.timer"
+local smsn_music_loops = {}
+local smsn_music_beats = {}
+local smsn_position_channel = love.thread.getChannel("smsn_music_position")
+local smsn_previous_track
+local smsn_music_paused = false
+local smsn_paused_music = {}
+
+local function smsn_publish_position(args)
+    local beat = smsn_music_beats[args.desired_track]
+    local s = ((SOURCES[args.desired_track] or {})[1] or {})
+    local sample = {playing = false, at = love.timer.getTime()}
+    if beat and s.sound and s.sound:isPlaying() and s.sound:getVolume() > 0 then
+        sample.playing = true
+        sample.sound_code = args.desired_track
+        sample.position = s.sound:tell("seconds")
+        sample.pitch = s.sound:getPitch()
+        sample.bpm = beat.bpm
+        sample.beat_offset = beat.beat_offset
+        sample.dance_intensity = beat.dance_intensity
+        sample.dance_alternate = beat.dance_alternate
+        sample.dance_soft_intensity = beat.dance_soft_intensity
+        sample.loop_start = s.smsn_loop_start
+        sample.loop_end = s.smsn_loop_end
+    end
+    smsn_position_channel:clear()
+    smsn_position_channel:push(sample)
+end
+
+local function smsn_configure_loop(s)
+    local points = smsn_music_loops[s.sound_code]
+    if not points then return end
+    local duration = s.sound:getDuration("seconds")
+    local loop_end = points.loop_end or duration
+    if points.loop_start < 0 or points.loop_start >= loop_end or loop_end > duration then
+        print("[SMSN] Loop points outside track duration for " .. s.sound_code .. "; using normal playback.")
+        return
+    end
+    s.smsn_loop_start = points.loop_start
+    s.smsn_loop_end = loop_end
+    s.smsn_loop_duration = duration
+    s.smsn_loop_position = s.sound:tell("seconds")
+    s.smsn_loop_seeked = nil
+    -- Keep the source alive across EOF, including when loop_end is omitted.
+    s.sound:setLooping(true)
+end
+
+local smsn_play_sound_ref = PLAY_SOUND
+local smsn_failed_sounds = {}
+-- RESTART_MUSIC unconditionally writes `s.initialized` after PLAY_SOUND.
+-- Return a harmless marker when optional audio cannot be created so the
+-- restart can continue rebuilding every other music source.
+local smsn_failed_source = {smsn_failed = true}
+function PLAY_SOUND(args)
+    -- Optional mod music is decoded on this worker thread. A bad or
+    -- unsupported export must not take the entire game down with it.
+    local sound_code = args and (args.sound_code or args.desired_track) or "unknown"
+    if smsn_failed_sounds[sound_code] then return smsn_failed_source end
+    local ok, s = pcall(smsn_play_sound_ref, args)
+    if not ok or not s then
+        smsn_failed_sounds[sound_code] = true
+        print("[SMSN] Could not create sound '" .. tostring(sound_code) .. "': " .. tostring(s))
+        SOURCES[sound_code] = nil
+        return smsn_failed_source
+    end
+    smsn_configure_loop(s)
+    return s
+end
+
+local smsn_restart_music_ref = RESTART_MUSIC
+function RESTART_MUSIC(args)
+    -- A vanilla track reaching EOF must not replay an opted-in track's intro.
+    -- Leave every ordinary source in the original restart path.
+    local preserved = {}
+    for key in pairs(smsn_music_loops) do
+        local sources = SOURCES[key]
+        if sources and sources[1] and sources[1].smsn_loop_start
+            and sources[1].sound:isPlaying() then
+            preserved[key] = sources
+            SOURCES[key] = nil
+        end
+    end
+    smsn_restart_music_ref(args)
+    for key, sources in pairs(preserved) do SOURCES[key] = sources end
+end
+
+local smsn_modulate_ref = MODULATE
+function MODULATE(args)
+    if smsn_music_paused or smsn_failed_sounds[args.desired_track] then return end
+    for key in pairs(smsn_music_loops) do
+        for _, s in ipairs(SOURCES[key] or {}) do
+            if s.smsn_loop_start and s.sound:isPlaying() then
+                local position = s.sound:tell("seconds")
+                if args.desired_track == key and smsn_previous_track ~= key
+                    and not smsn_music_loops[key].preserve_sync then
+                    -- The base game keeps inactive music playing silently. Start a new intro on selection.
+                    s.sound:seek(0, "seconds")
+                    position = 0
+                elseif position >= s.smsn_loop_end then
+                    position = s.smsn_loop_start + (position - s.smsn_loop_end)
+                        % (s.smsn_loop_end - s.smsn_loop_start)
+                    s.sound:seek(position, "seconds")
+                    s.smsn_loop_seeked = true
+                elseif s.smsn_loop_seeked then
+                    -- Vorbis can report a position just before the requested seek
+                    -- on the following update. Do not mistake that for crossing EOF.
+                    s.smsn_loop_seeked = nil
+                elseif position + 0.25 < s.smsn_loop_position then
+                    -- Native whole-file looping crossed EOF between updates.
+                    position = s.smsn_loop_start + (s.smsn_loop_duration - s.smsn_loop_end + position)
+                        % (s.smsn_loop_end - s.smsn_loop_start)
+                    s.sound:seek(position, "seconds")
+                    s.smsn_loop_seeked = true
+                end
+                s.smsn_loop_position = position
+            end
+        end
+    end
+    smsn_previous_track = args.desired_track
+    local result = smsn_modulate_ref(args)
+    smsn_publish_position(args)
+    return result
+end
+
+function SMSN_PAUSE_MUSIC()
+    if smsn_music_paused then return end
+    smsn_music_paused = true
+    smsn_paused_music = {}
+    for key, sources in pairs(SOURCES) do
+        if string.find(key, "music") then
+            for _, source in ipairs(sources) do
+                if source.sound and source.sound:isPlaying() then
+                    source.sound:pause()
+                    smsn_paused_music[#smsn_paused_music + 1] = source.sound
+                end
+            end
+        end
+    end
+    smsn_position_channel:clear()
+    smsn_position_channel:push({playing = false, at = love.timer.getTime()})
+end
+
+function SMSN_RESUME_MUSIC()
+    if not smsn_music_paused then return end
+    smsn_music_paused = false
+    for _, source in ipairs(smsn_paused_music) do
+        love.audio.play(source)
+    end
+    smsn_paused_music = {}
+end
+
+function SMSN_STOP_SFX()
+    for key, sources in pairs(SOURCES) do
+        if not string.find(key, "music") then
+            for _, source in ipairs(sources) do
+                if source.sound and source.sound:isPlaying() then source.sound:stop() end
+            end
+        end
+    end
+end
+
+function SMSN_REGISTER_MUSIC_LOOP(request)
+    smsn_music_loops[request.sound_code] = request.loop_start ~= nil and {
+        loop_start = request.loop_start,
+        loop_end = request.loop_end,
+        preserve_sync = request.preserve_sync == true,
+    } or nil
+    smsn_music_beats[request.sound_code] = request.bpm and {
+        bpm = request.bpm,
+        beat_offset = request.beat_offset or 0,
+        dance_intensity = request.dance_intensity or 1,
+        dance_alternate = request.dance_alternate == true,
+        dance_soft_intensity = request.dance_soft_intensity,
+    } or nil
+end
+
+local smsn_stop_audio_ref = STOP_AUDIO
+function STOP_AUDIO(...)
+    local result = smsn_stop_audio_ref(...)
+    smsn_position_channel:clear()
+    smsn_position_channel:push({playing = false, at = love.timer.getTime()})
+    return result
+end
+'''
+
+[[patches]]
+[patches.pattern]
+target = "engine/sound_manager.lua"
+pattern = "elseif request.type == 'stop' then"
+position = "before"
+match_indent = true
+payload = '''
+elseif request.type == 'smsn_music_loop' then
+    SMSN_REGISTER_MUSIC_LOOP(request)
+elseif request.type == 'smsn_pause_music' then
+    SMSN_PAUSE_MUSIC()
+elseif request.type == 'smsn_resume_music' then
+    SMSN_RESUME_MUSIC()
+elseif request.type == 'smsn_stop_sfx' then
+    SMSN_STOP_SFX()
+'''

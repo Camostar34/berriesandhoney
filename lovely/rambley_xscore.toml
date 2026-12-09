@@ -1,0 +1,23 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 0
+
+[[patches]]
+[patches.pattern]
+target = "card.lua"
+pattern = "bonus_x_score = self.ability.perma_x_score ~= 0 and (self.ability.perma_x_score + 1) or nil,"
+position = "after"
+match_indent = true
+payload = '''bonus_rambley_xscore = self.ability.smsn_perma_rambley_xscore and self.ability.smsn_perma_rambley_xscore ~= 0 and (self.ability.smsn_perma_rambley_xscore + 1) or nil,'''
+
+[[patches]]
+[patches.pattern]
+target = "functions/common_events.lua"
+pattern = "-- TARGET: main scoring on played cards"
+position = "before"
+match_indent = true
+payload = '''local rambley_xscore = card:get_bonus_rambley_xscore()
+if rambley_xscore > 0 then
+    ret.playing_card.rambley_xscore = rambley_xscore
+end'''

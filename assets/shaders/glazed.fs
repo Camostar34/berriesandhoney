@@ -10,8 +10,10 @@ extern MY_HIGHP_OR_MEDIUMP vec2 brownglaze;
 extern MY_HIGHP_OR_MEDIUMP vec2 yellowglaze;
 extern MY_HIGHP_OR_MEDIUMP vec2 orangeglaze;
 extern MY_HIGHP_OR_MEDIUMP vec2 candyglaze;
+extern MY_HIGHP_OR_MEDIUMP vec2 greenglaze;
 
-#define glazed (redglaze + blueglaze + brownglaze + yellowglaze + orangeglaze + candyglaze)
+
+#define glazed (redglaze + blueglaze + brownglaze + yellowglaze + orangeglaze + candyglaze + greenglaze)
 
 extern MY_HIGHP_OR_MEDIUMP number dissolve;
 extern MY_HIGHP_OR_MEDIUMP number time;

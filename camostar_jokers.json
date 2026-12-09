@@ -6,8 +6,9 @@
     "prefix": "smsn",
     "main_file": "main.lua",
     "priority": "99",
-    "badge_color": "2596be",
-    "badge_text_color": "2596be",
+    "badge_colour": "dc7d12",
+    "badge_text_colour": "FFFFFF",
+    "badge_shader": "smsn_honeycomb",
     "display_name": "Berries And Honey",
     "version": "1.0.0",
     "dependecies": [

@@ -9,4 +9,4 @@ target = '=[SMODS _ "src/utils.lua"]'
 pattern = "-- TARGET: add your own CardAreas for joker evaluation"
 position = "after"
 match_indent = true
-payload = "table.insert(t, G.smsn_tray)"
+payload = "if G.smsn_tray and G.smsn_tray.cards then table.insert(t, G.smsn_tray) end"

@@ -1,5 +1,6 @@
 SMODS.Joker {
     key = "thegoteam",
+    attributes = { "mult", "economy", "hand_type", "rank", "queen" },
     name = "Thunder, Lightning, Strike!!",
     pronouns = "he_him",
     atlas = "crossmodjokers",
@@ -41,6 +42,7 @@ SMODS.Joker {
 
 SMODS.Joker { 
     key = "kuchinohanabi",
+    attributes = { "economy", "hand_type" },
     name = "Kuchinohanabi",
     pronouns = "they_them",
     atlas = "crossmodjokers",

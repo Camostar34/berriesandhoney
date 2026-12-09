@@ -2,7 +2,11 @@
 
 -- Store custom colors here so the game doesn't crash on load!
 local custom_colors = {
-    custom_pink = {230/255, 77/255, 155/255, 1}
+    custom_pink = {230/255, 77/255, 155/255, 1},
+    mario_red = {218/255, 45/255, 38/255, 1},
+    rhythm_red = {239/255, 72/255, 82/255, 1},
+    craft_brown = {153/255, 111/255, 72/255, 1},
+    katamari_green = {112/255, 181/255, 78/255, 1},
 }
 
 local pools = {
@@ -22,6 +26,11 @@ local pools = {
     dr                  = { color = "custom_pink" },
     yuru                = { color = "tarot" },
     wip                 = { color = "red" },
+    rhythmheaven        = { color = "rhythm_red" },
+    mario               = { color = "mario_red" },
+    littlebigplanet     = { color = "craft_brown" },
+    katamari            = { color = "katamari_green" },
+    kirby               = { color = "custom_pink" },
 }
 
 for rkey, p in pairs(pools) do

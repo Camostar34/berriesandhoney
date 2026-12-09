@@ -1,0 +1,12 @@
+[manifest]
+version = "1.0.0"
+dump_lua = true
+priority = 0
+
+[[patches]]
+[patches.pattern]
+target = "functions/UI_definitions.lua"
+pattern = '''{n=G.UIT.T, config={text = number_format(blind_amt), scale = score_number_scale(0.9, blind_amt), colour = disabled and G.C.UI.TEXT_INACTIVE or G.C.RED, shadow =  not disabled}}'''
+position = "before"
+match_indent = true
+payload = '''(blind_choice.config.key == "bl_smsn_unfathomable" and {n=G.UIT.T, config={text = localize("k_smsn_one_bajillion"), scale = 0.35, colour = disabled and G.C.UI.TEXT_INACTIVE or G.C.RED, shadow = not disabled}}) or'''

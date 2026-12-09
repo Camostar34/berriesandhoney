@@ -1,0 +1,48 @@
+[manifest]
+version = "0.1.0"
+dump_lua = true
+priority = 0
+
+## Boosters
+
+#Thank you to JoyousSpring and N' for this code. All credit goes to them for this. 
+# Prevent booster in booster softlock
+[[patches]]
+[patches.pattern]
+target = "functions/button_callbacks.lua"
+pattern = '''if card.ability.set == 'Booster' then G.GAME.PACK_INTERRUPT = G.STATE end '''
+position = "at"
+payload = '''
+if G.STATE ~= G.STATES.SMODS_BOOSTER_OPENED then
+    if card.ability.set == 'Booster' then G.GAME.PACK_INTERRUPT = G.STATE end
+end
+'''
+match_indent = true
+
+# Prize Bubble replaces the normal Booster release sound with its pickup sound.
+[[patches]]
+[patches.pattern]
+target = "card.lua"
+pattern = "play_sound('explosion_release1')"
+position = "at"
+payload = '''
+if self.config.center_key == 'p_smsn_prize_bubble' then
+    play_sound('smsn_prize_bubble')
+else
+    play_sound('explosion_release1')
+end
+'''
+match_indent = true
+
+# Open booster in a round 
+[[patches]]
+[patches.pattern]
+target = "functions/button_callbacks.lua"
+pattern = '''G.FUNCS.draw_from_hand_to_deck()'''
+position = "at"
+payload = '''
+if G.GAME.PACK_INTERRUPT ~= G.STATES.SELECTING_HAND then
+    G.FUNCS.draw_from_hand_to_deck()
+end
+'''
+match_indent = true

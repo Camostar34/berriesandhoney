@@ -1,5 +1,6 @@
 SMODS.Joker { 
     key = "rabbicksappy",
+    attributes = { "retrigger", "enhancements", "suit", "clubs" },
     name = "Rabbick Sappy",
     atlas = "crossmodjokers",
      enhancement_gate = 'm_smsn_cookie',
@@ -40,6 +41,7 @@ SMODS.Joker {
  SMODS.Joker { 
 
     key = "rabbicksappy",
+    attributes = { "retrigger", "enhancements", "suit", "clubs" },
     name = "Rabbick Sappy",
 
     atlas = "crossmodjokers",
@@ -80,6 +82,7 @@ SMODS.Joker {
 
 SMODS.Joker { 
     key = "jollysappy",
+    attributes = { "hand_type", "chips", "xchips" },
     name = "Jolly Sappy",
     atlas = "crossmodjokers",
     pos = { x = 4, y = 1 },
@@ -94,7 +97,11 @@ SMODS.Joker {
     demicolon_compat = true,
 
     loc_vars = function(self, info_queue, card)
-        return { vars = {card.ability.extra.Xmult} }
+        return {
+            key = SMSN_silly_descriptions_enabled() and "j_smsn_jollysappy" or
+                "j_smsn_jollysappy_informative",
+            vars = { card.ability.extra.Xmult, card.ability.extra.chips },
+        }
     end,
 
    calculate = function(self, card, context)
@@ -153,7 +160,7 @@ SMODS.Joker {
     end,
 
     calculate = function(self, card, context)
-       
+
 
     end,
 }
@@ -213,4 +220,4 @@ SMODS.Joker {
 }
 
 
-} ]]-- 
+} ]]--

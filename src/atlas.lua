@@ -6,6 +6,40 @@ SMODS.Atlas({
 })
 
 SMODS.Atlas({
+	key = "broode",
+	path = "broode.png",
+	px = 93,
+	py = 95
+})
+
+SMODS.Atlas({
+	key = "keepyapping",
+	path = "keepyapping.png",
+	atlas_table = "ANIMATION_ATLAS",
+	frames = 30,
+	fps = 15,
+	px = 71,
+	py = 95,
+})
+
+SMODS.Atlas({
+	key = "already_in_x_description",
+	path = "killingmyself.png",
+	atlas_table = "ANIMATION_ATLAS",
+	frames = 56,
+	fps = 25,
+	px = 165,
+	py = 167,
+})
+
+SMODS.Atlas({
+	key = "numberslop_equation",
+	path = "numberslop_equation.png",
+	px = 840,
+	py = 213,
+})
+
+SMODS.Atlas({
 	key = "crossmodjokers",
 	path = "crossmod_jokers.png",
 	px = 71,
@@ -19,11 +53,26 @@ SMODS.Atlas({
 	py = 95,
 })
 
+-- Plain framed slot reserved for The Cuff until its dedicated artwork lands.
+SMODS.Atlas({
+	key = "cuff",
+	path = "tarots.png",
+	px = 69,
+	py = 95,
+})
+
 SMODS.Atlas({
 	key = "spectrals",
 	path = "camostar_spectrals.png",
 	px = 65,
 	py = 95,
+})
+
+SMODS.Atlas({
+	key = "tags",
+	path = "camostar_tags.png",
+	px = 34,
+	py = 34,
 })
 
 
@@ -57,10 +106,31 @@ SMODS.Atlas({
 })
 
 SMODS.Atlas({
+	key = "camostar_recipies",
+	path = "camostar_recipies.png",
+	px = 71,
+	py = 95,
+})
+
+SMODS.Atlas({
 	key = "seals",
 	path = "seals.png",
 	px = 71,
 	py = 95
+})
+
+SMODS.Atlas({
+	key = "bos_submission",
+	path = "BOS_submissions.png",
+	px = 71,
+	py = 95,
+})
+
+SMODS.Atlas({
+	key = "tooltip_symbols",
+	path = "tooltipsymbols.png",
+	px = 64,
+	py = 64,
 })
 
 
@@ -71,6 +141,16 @@ SMODS.Atlas({
     frames = 21,
     px = 34,
     py = 34
+})
+
+SMODS.Atlas({
+	key = "realexplosion",
+	path = "realexplosion.png",
+	atlas_table = "ANIMATION_ATLAS",
+	frames = 17,
+	fps = 20,
+	px = 71,
+	py = 100,
 })
 
 SMODS.Atlas({

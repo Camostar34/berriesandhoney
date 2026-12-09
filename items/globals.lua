@@ -1,133 +1,354 @@
+local function smsn_is_rambley_joker(center)
+    return center.set == "Joker" and center.pools and center.pools.rambley
+end
+
 function SMODS.current_mod.calculate(self, context)
-    if context.end_of_round and context.beat_boss and not context.main_eval and not context.game_over then
+    if SMSN_runtime_event_context then
+        SMSN_runtime_event_context(context)
+    end
 
-        for _, card in ipairs(SMODS.find_card("j_smsn_bash", true)) do
-            SMODS.debuff_card(card, false, "smsn_bash")
-            card:juice_up(0.3, 0.4)
+    if context.remove_playing_cards and context.removed and G.GAME then
+        G.smsn_destroyed_sourdough = 0
+        for _, playing_card in ipairs(context.removed) do
+            if playing_card.config and playing_card.config.center and
+                playing_card.config.center.key == "m_smsn_sourdough" and
+                not playing_card.smsn_sourdough_counted then
+                playing_card.smsn_sourdough_counted = true
+                G.smsn_destroyed_sourdough = G.smsn_destroyed_sourdough + 1
+            end
+        end
+        G.GAME.smsn_sourdough_destroyed =
+            (G.GAME.smsn_sourdough_destroyed or 0) + G.smsn_destroyed_sourdough
+
+        if SMSN_get_inquisition_history then
+            SMSN_get_inquisition_history().destroyed_cards =
+                SMSN_get_inquisition_history().destroyed_cards + #context.removed
+        end
+        if #context.removed > 0 and SMSN_rambley_companion_event then
+            SMSN_rambley_companion_event("destroy")
         end
     end
 
-end
-
-local smsn_valid_glazes = {
-    "e_smsn_redglaze", "e_smsn_blueglaze", "e_smsn_yellowglaze", "e_smsn_brownglaze", "e_smsn_orangeglaze", "e_smsn_candyglaze"
-}
-
-function smsn_apply_random_glaze(card)
-    local selected_key = pseudorandom_element(smsn_valid_glazes, pseudoseed("smsn_glaze"))
-    card:set_edition(selected_key, true, true)
-end
-
-function smsn_apply_different_glaze(card)
-    if not (card.edition and G.P_CENTERS[card.edition.key] and G.P_CENTERS[card.edition.key].pools and
-        G.P_CENTERS[card.edition.key].pools.Glaze) then return smsn_apply_random_glaze(card) end
-
-    local valid_glazes_temp = {}
-    for _, v in ipairs(smsn_valid_glazes) do
-        if v ~= card.edition.key then valid_glazes_temp[#valid_glazes_temp + 1] = v end
+    -- Round, Hand, & Discard Tracking
+    if G.GAME then
+        if context.setting_blind then
+            G.GAME.smsn_cards_discarded_this_round = 0
+            G.GAME.smsn_rambley_fire_seen = nil
+            G.GAME.smsn_rambley_no_discards_seen = nil
+            if G.GAME.current_scoring_calculation and
+                G.GAME.current_scoring_calculation.key == "smsn_rambley_multiply" then
+                if SMODS.Scoring_Calculations[G.GAME.current_scoring_calculation.config.base_key or "multiply"] then
+                    SMODS.set_scoring_calculation(G.GAME.current_scoring_calculation.config.base_key or "multiply")
+                end
+            end
+        elseif context.before and context.full_hand then
+            if SMSN_prepare_scoring_tray_sequence then
+                SMSN_prepare_scoring_tray_sequence()
+            end
+            G.GAME.smsn_berry_activated_this_hand = false
+            if SMSN_rambley_companion_event then
+                SMSN_rambley_companion_event("hand")
+                if context.scoring_name and G.GAME.hands and G.GAME.hands[context.scoring_name]
+                    and G.GAME.hands[context.scoring_name].played ~= nil then
+                    G.smsn_is_least_played = true
+                    for _, hand_data in pairs(G.GAME.hands) do
+                        if hand_data.visible and (hand_data.played or 0) < G.GAME.hands[context.scoring_name].played then
+                            G.smsn_is_least_played = false
+                            break
+                        end
+                    end
+                    if G.smsn_is_least_played then SMSN_rambley_companion_event("least_played") end
+                end
+            end
+        elseif context.discard and context.other_card then
+            G.GAME.smsn_cards_discarded_this_round =
+                (G.GAME.smsn_cards_discarded_this_round or 0) + 1
+        end
     end
 
-    local selected_key = pseudorandom_element(valid_glazes_temp, pseudoseed("smsn_glaze"))
-    card:set_edition(selected_key, true, true)
-end
+    if context.initial_scoring_step and SMSN_finish_scoring_tray_phase then
+        SMSN_finish_scoring_tray_phase('pre')
+    elseif context.after and SMSN_finish_scoring_tray_phase then
+        SMSN_finish_scoring_tray_phase(G.smsn_scoring_tray_phase)
+    end
 
-local drpd_ref = G.FUNCS.draw_from_play_to_discard
+    if context.ante_change and context.ante_end and G.playing_cards then
+        for _, playing_card in ipairs(G.playing_cards) do
+            if playing_card.smsn_cassknows_debuff then
+                playing_card.smsn_cassknows_debuff = nil
+                SMODS.debuff_card(playing_card, false, "smsn_cassknows")
+            end
+        end
+    end
 
-G.FUNCS.draw_from_play_to_discard = function(e)
+    -- Shop & Buying Tracking (Unified Rambley + Ivory)
+    if context.starting_shop and G.GAME then
+        G.GAME.smsn_shop_purchase_made = false
+        G.GAME.smsn_shop_rerolls_without_purchase = 0
+        if SMSN_rambley_companion_event then SMSN_rambley_companion_event("shop") end
+    elseif context.buying_card and G.GAME then
+        G.GAME.smsn_shop_purchase_made = true
+        G.GAME.smsn_shop_rerolls_without_purchase = 0
+        if context.card then context.card.smsn_bought_this_shop = true end
 
-    local peanut_active = next(SMODS.find_card("j_smsn_peanutbutter"))
-    local samson_active = next(SMODS.find_card("j_smsn_samson"))
+        if context.card and context.card.config and context.card.config.center then
+            if SMSN_get_inquisition_history then
+                G.smsn_bought_entry = {
+                    id = context.card.config.center.key,
+                    text = localize {
+                        type = "name_text",
+                        key = context.card.config.center.key,
+                        set = context.card.config.center.set,
+                    },
+                }
+                if context.card.config.center.set == "Joker" then
+                    SMSN_get_inquisition_history().first_joker_bought =
+                        SMSN_get_inquisition_history().first_joker_bought or G.smsn_bought_entry
+                    SMSN_get_inquisition_history().last_joker_bought = G.smsn_bought_entry
+                elseif context.card.config.center.set == "Voucher" then
+                    SMSN_get_inquisition_history().first_voucher =
+                        SMSN_get_inquisition_history().first_voucher or G.smsn_bought_entry
+                end
+            end
 
-    local play_count = #G.play.cards
-    local it = 1
+            if context.card.config.center.key == "c_smsn_rambleberry" and SMSN_rambley_companion_event then
+                SMSN_rambley_companion_event("buy_rambleberry")
+                if context.card.edition and context.card.edition.negative then
+                    SMSN_rambley_companion_event("negative_rambleberry")
+                end
+            elseif SMSN_rambley_companion_event then
+                if context.card.config.center.key == "j_smsn_legendaryrambley" then
+                    SMSN_rambley_companion_event("legendary_buy")
+                elseif smsn_is_rambley_joker(context.card.config.center) then
+                    SMSN_rambley_companion_event("joker_buy")
+                end
+                if context.card.config.center.set == "Voucher" then
+                    SMSN_rambley_companion_event("voucher")
+                end
+            end
+        end
 
-    for k, v in ipairs(G.play.cards) do
-        if not v.shattered and not v.destroyed then
-            local return_to_hand = false
+        if G.E_MANAGER and SMSN_rambley_companion_event then
+            G.E_MANAGER:add_event(Event({
+                func = function()
+                    if G.GAME and G.GAME.dollars == 0 and not G.GAME.smsn_rambley_broke_seen then
+                        G.GAME.smsn_rambley_broke_seen = true
+                        SMSN_rambley_companion_event("broke")
+                    end
+                    G.smsn_rambley_kinds = {}
+                    for _, joker in ipairs(G.jokers and G.jokers.cards or {}) do
+                        if joker.config and smsn_is_rambley_joker(joker.config.center) then
+                            G.smsn_rambley_kinds[joker.config.center.key] = true
+                        end
+                    end
+                    G.smsn_rambley_kind_count = 0
+                    for _ in pairs(G.smsn_rambley_kinds) do
+                        G.smsn_rambley_kind_count = G.smsn_rambley_kind_count + 1
+                    end
+                    if G.smsn_rambley_kind_count >= 2 and not G.GAME.smsn_two_rambleys_seen then
+                        G.GAME.smsn_two_rambleys_seen = true
+                        SMSN_rambley_companion_event("two_rambleys")
+                    end
+                    return true
+                end,
+            }))
+        end
+    end
 
-            if peanut_active then return_to_hand = true end
+    if context.pre_discard and G.GAME and SMSN_rambley_companion_event then
+        SMSN_rambley_companion_event("discard")
+        G.E_MANAGER:add_event(Event({
+            func = function()
+                if G.GAME.current_round and G.GAME.current_round.discards_left == 0
+                    and not G.GAME.smsn_rambley_no_discards_seen then
+                    G.GAME.smsn_rambley_no_discards_seen = true
+                    SMSN_rambley_companion_event("no_discards")
+                end
+                return true
+            end,
+        }))
+    end
 
-            if samson_active and SMODS.has_enhancement(v, "m_gold") then return_to_hand = true end
+    if context.reroll_shop and G.GAME then
+        G.GAME.smsn_shop_rerolls_without_purchase =
+            (G.GAME.smsn_shop_rerolls_without_purchase or 0) + 1
+        if G.GAME.smsn_shop_rerolls_without_purchase >= 10
+            and not G.GAME.smsn_rambley_reroll_10_seen
+            and SMSN_rambley_companion_event then
+            G.GAME.smsn_rambley_reroll_10_seen = true
+            SMSN_rambley_companion_event("reroll_10")
+        end
+        if G.E_MANAGER and SMSN_rambley_companion_event then
+            G.E_MANAGER:add_event(Event({
+                func = function()
+                    if G.GAME and G.GAME.dollars == 0 and not G.GAME.smsn_rambley_broke_seen then
+                        G.GAME.smsn_rambley_broke_seen = true
+                        SMSN_rambley_companion_event("broke")
+                    end
+                    return true
+                end,
+            }))
+        end
+    end
 
-            if v.edition and v.edition.key == "e_smsn_orangeglaze" then return_to_hand = true end
+    -- Selling Cards (Unified Rambley + Ivory)
+    if context.selling_card and context.card and G.GAME then
+        if context.card.config and context.card.config.center
+            and context.card.config.center.set == "Joker" and SMSN_get_inquisition_history then
+            G.smsn_sold_entry = {
+                id = context.card.config.center.key,
+                text = localize { type = "name_text", key = context.card.config.center.key, set = "Joker" },
+            }
+            SMSN_get_inquisition_history().first_joker_sold =
+                SMSN_get_inquisition_history().first_joker_sold or G.smsn_sold_entry
+            SMSN_get_inquisition_history().last_joker_sold = G.smsn_sold_entry
+        end
 
-            if return_to_hand then
+        if SMSN_rambley_companion_event then
+            if context.card.smsn_bought_this_shop then
+                SMSN_rambley_companion_event("instant_sell")
+            elseif context.card.config and context.card.config.center
+                and context.card.config.center.key == "j_smsn_legendaryrambley" then
+                SMSN_rambley_companion_event("legendary_sell")
+            elseif context.card.config and smsn_is_rambley_joker(context.card.config.center) then
+                SMSN_rambley_companion_event("rambley_sell")
+            elseif context.card.config and context.card.config.center
+                and context.card.config.center.set == "Joker" then
+                SMSN_rambley_companion_event("sell")
+            end
+        end
+    end
 
-                draw_card(G.play, G.hand, it * 100 / play_count, "up", true, v)
+    if context.ending_shop and G.jokers then
+        for _, joker in ipairs(G.jokers.cards) do
+            joker.smsn_bought_this_shop = nil
+        end
+    end
+
+    -- Booster Packs (Unified Rambley + Ivory)
+    if context.open_booster then
+        if SMSN_get_inquisition_history and context.card then
+            SMSN_get_inquisition_history().booster_counts[context.card.config.center.kind] =
+                (SMSN_get_inquisition_history().booster_counts[context.card.config.center.kind] or 0) + 1
+            SMSN_get_inquisition_history().booster_groups[context.card.config.center.kind] =
+                context.card.config.center.group_key
+        end
+        if SMSN_rambley_companion_event then
+            SMSN_rambley_companion_event("booster")
+        end
+    end
+
+    -- Skipped Blinds (Unified Rambley + Ivory)
+    if context.skip_blind then
+        if SMSN_get_inquisition_history then
+            SMSN_get_inquisition_history().skipped_blinds =
+                SMSN_get_inquisition_history().skipped_blinds + 1
+        end
+        if SMSN_rambley_companion_event then
+            SMSN_rambley_companion_event("skip", true)
+        end
+    end
+
+    if context.setting_blind and context.blind and context.blind.boss
+        and SMSN_rambley_companion_event then
+        if context.blind.key == "bl_smsn_ringtail" then
+            SMSN_rambley_companion_event("ringtail")
+        else
+            SMSN_rambley_companion_event("boss")
+        end
+    end
+
+    -- Boss Defeat & Round End (Unified Rambley + Ivory)
+    if context.end_of_round and context.beat_boss and not context.game_over then
+        if SMSN_get_inquisition_history and G.GAME and G.GAME.blind and G.GAME.blind.config
+            and G.GAME.blind.config.blind then
+            SMSN_get_inquisition_history().boss_by_ante[G.GAME.round_resets.ante] = {
+                id = G.GAME.blind.config.blind.key,
+                text = localize { type = "name_text", key = G.GAME.blind.config.blind.key, set = "Blind" },
+            }
+            SMSN_get_inquisition_history().last_boss_hand = G.GAME.last_hand_played
+        end
+        if SMSN_rambley_companion_event then
+            if G.GAME and G.GAME.blind and G.GAME.blind.config
+                and G.GAME.blind.config.blind and G.GAME.blind.config.blind.key == "bl_smsn_ringtail" then
+                SMSN_rambley_companion_event("ringtail_win")
             else
-
-                draw_card(G.play, G.discard, it * 100 / play_count, "down", false, v)
-            end
-            it = it + 1
-        end
-    end
-end
-
-function smsn_add_gold_cards(cards, juice_card)
-    local _cards = {}
-    for i = 1, cards do
-        _cards[i] = SMODS.create_card {
-            set = "Base",
-            area = G.discard,
-         }
-        G.playing_card = (G.playing_card and G.playing_card + 1) or 1
-        _cards[i].playing_card = G.playing_card
-        table.insert(G.playing_cards, _cards[i])
-
-        G.E_MANAGER:add_event(Event({
-            trigger = "before",
-            delay = 0.3,
-            func = function()
-                juice_card:juice_up()
-                G.GAME.blind:debuff_card(_cards[i])
-                _cards[i]:set_ability("m_gold")
-                _cards[i]:start_materialize({ G.C.SECONDARY_SET.Enhanced })
-                G.play:emplace(_cards[i])
-                return true
-            end,
-        }))
-    end
-    for i = 1, cards do
-        G.E_MANAGER:add_event(Event({
-            trigger = "before",
-            delay = 0.3,
-            func = function()
-                draw_card(G.play, G.deck, 90, "up", nil, _cards[i])
-                G.E_MANAGER:add_event(Event({
-                    func = function()
-                        G.deck.config.card_limit = G.deck.config.card_limit + 1
-                        return true
-                    end,
-                }))
-                SMODS.calculate_context({
-                    playing_card_added = true,
-                    cards = { _cards[i] },
-                 })
-                save_run()
-                return true
-            end,
-        }))
-    end
-end
-
-
--- food joker stuff, credit to Paperback
-
-if not SMODS.ObjectTypes.Food then
-    SMODS.ObjectType {
-        key = 'Food',
-        default = 'j_egg',
-        cards = {},
-        inject = function(self)
-            SMODS.ObjectType.inject(self)
-            
-            for k, _ in pairs({
-                j_gros_michel = true, j_egg = true, j_ice_cream = true, 
-                j_cavendish = true, j_turtle_bean = true, j_diet_cola = true, 
-                j_popcorn = true, j_ramen = true, j_selzer = true
-            }) do
-                self:inject_card(G.P_CENTERS[k])
+                SMSN_rambley_companion_event("boss_win")
             end
         end
-    }
+    end
+
+    if context.end_of_round and context.main_eval and not context.game_over
+        and G.GAME and G.GAME.blind and SMSN_rambley_companion_event then
+        if (G.GAME.blind.chips or 0) > 0 and (G.GAME.chips or 0) == G.GAME.blind.chips then
+            SMSN_rambley_companion_event("exact_score")
+        elseif ((G.GAME.current_round and G.GAME.current_round.hands_left) or 0) == 0 then
+            SMSN_rambley_companion_event("last_hand_win")
+        elseif ((G.GAME.current_round and G.GAME.current_round.hands_played) or 0) == 1 then
+            SMSN_rambley_companion_event("one_hand")
+        end
+    end
+
+    if context.after and G.GAME and G.GAME.blind and not G.GAME.smsn_rambley_fire_seen
+        and (G.GAME.chips or 0) >= (G.GAME.blind.chips or math.huge)
+        and SMSN_rambley_companion_event then
+        G.GAME.smsn_rambley_fire_seen = true
+        SMSN_rambley_companion_event("fire")
+    end
+
+    if context.first_hand_drawn and SMSN_rambley_companion_event then
+        SMSN_rambley_companion_event("special")
+    end
+
+    -- Honey Seal & Foil Tag draw trigger
+    if (context.first_hand_drawn or context.other_drawn) and G.GAME and G.GAME.tags then
+        G.smsn_queued_tags = {}
+        for _, tag in ipairs(G.GAME.tags) do
+            if (tag.key == "tag_smsn_honey_seal" or tag.key == "tag_smsn_foil") and not tag.triggered then
+                G.smsn_queued_tags[#G.smsn_queued_tags + 1] = tag
+            end
+        end
+        for _, tag in ipairs(G.smsn_queued_tags) do
+            tag:apply_to_run({ type = "smsn_cards_drawn" })
+        end
+    end
+
+    if context.prevent_tag_trigger and
+        context.prevent_tag_trigger.key == "tag_double" and
+        context.other_context and context.other_context.type == "tag_add" and
+        context.other_context.tag and
+        (context.other_context.tag.key == "tag_smsn_honey_seal" or
+            context.other_context.tag.key == "tag_smsn_foil") then
+        return { prevent_trigger = true }
+    end
+
+    -- Berry Activation
+    if context.berry_activate and context.berry_activate.ability.set == "berry" then
+        G.GAME.smsn_berry_activated_this_hand = true
+        G.GAME.last_used_berry = context.berry_activate.config.center.key
+        if context.berry_activate.config.center.key == "c_smsn_rambleberry"
+            and SMSN_rambley_companion_event then
+            SMSN_rambley_companion_event("use_rambleberry")
+        end
+    end
+
+    -- Consumable Usage (Unified Rambley + Ivory)
+    if context.using_consumeable and context.consumeable then
+        if SMSN_get_inquisition_history and context.consumeable.config and context.consumeable.config.center then
+            SMSN_get_inquisition_history().first_consumable[context.consumeable.config.center.set] =
+                SMSN_get_inquisition_history().first_consumable[context.consumeable.config.center.set] or {
+                    id = context.consumeable.config.center.key,
+                    text = localize {
+                        type = "name_text",
+                        key = context.consumeable.config.center.key,
+                        set = context.consumeable.config.center.set,
+                    },
+                }
+        end
+        if context.consumeable.config and context.consumeable.config.center
+            and context.consumeable.config.center.key == "c_smsn_cuff"
+            and SMSN_rambley_companion_event then
+            SMSN_rambley_companion_event("critter_cuff", true)
+        end
+    end
 end

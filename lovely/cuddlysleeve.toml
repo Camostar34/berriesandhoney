@@ -11,9 +11,8 @@ position = "after"
 match_indent = true
 payload = '''
     if G.GAME.modifiers.smsn_cuddly_boost and string.match(v.key, "smsn_") and v.pools and (v.pools.guest or v.pools.oc) then
-        for i = 1, 2 do
-            _pool[#_pool + 1] = v.key
-            _pool_size = _pool_size + 1
-        end
+        _pool[#_pool + 1] = v.key
+        _pool[#_pool + 1] = v.key
+        _pool_size = _pool_size + 2
     end
 '''
