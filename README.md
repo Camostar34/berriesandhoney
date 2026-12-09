@@ -8,46 +8,15 @@ A "kitchen sink + self insert" mod with a general theme of picnics/food/cottagec
 Requires Steamodded [smods-1.0.0-beta-1016c](https://github.com/Steamodded/smods) and [Lovely](https://github.com/ethangreen-dev/lovely-injector)
 
 ## Additions:
-- Adds 125 Jokers
-- - 37 Common
-- - 63 Uncommon
-- - 21 Rare
-- - 5 Legendaries 
-- 23 Berries, a new consumable type
+- Adds 120 Jokers
+- - 35 Common
+- - 58 Uncommon
+- - 20 Rare
+- - 7 Legendaries 
+- New Consumable Types: Berry Cards and Recipe Cards
 - 7 Decks 
-- 3 Blinds
-- 1 New Hand Type, called a Honeypot!
-- 4 Spectral Cards
-- 13 Tarots
-- 1 Seal
-- 2 Enhancements
-- 6 New Editions called Glazes, which are powerful but temporary
-
-
-
-# Crossmods
-So far, there is crossmod content with: 
-- [Card Sleeves](https://github.com/larswijn/CardSleeves)
-- [Starspace](https://github.com/Balatro-Starspace/Starspace/tree/main)
-- [Neonflames](https://github.com/etherware-novice/neonflame?tab=readme-ov-file)
-------
-Because of how Sticky and Organic Deck's effect is worded, other berry and gold/honey themed jokers from other mods are also likely to appear if you have them installed. 
-
-- Paperback
-- Phanta
-- Entropy
-- Celeste Card Collection
-- Neonflames
-- Shimmerberry
-- Ortalab
-- Polterworx
-- Cryptid
-- Beelatro
-- More Fluff
-- RCBalatro
-
-...all have jokers that are more likely to appear on these decks!
-These effects are hardcoded, so if you know a joker you think would fit, then let me know. 
+- 8 Blinds
+- + more stuff im too lazy to list atp
 
 
 ### Credits
