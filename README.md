@@ -25,6 +25,6 @@ Requires Steamodded [smods-1.0.0-beta-1016c](https://github.com/Steamodded/smods
 - TOMOSUKE / Orange Lounge - Title Screen Music (Dimanche)
 - candycaneanniahlator(etherware2) - Honeycomb Toffee's effect, Oops! All Berries Art, Cannery Art, general Code Help, Feedback, Playtesting, and being a wonderful slime friend 
 - cassknows - Glaze Editions
-- Kirko - Katamari Damacy art
+- Kirko - Katamari Damacy art, Berry Tray code
 - lord-ruby - KATAMARI art
 - Offical Balatro Server for coding help
